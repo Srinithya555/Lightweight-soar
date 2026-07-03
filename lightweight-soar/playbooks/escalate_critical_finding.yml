@@ -1,0 +1,29 @@
+name: Escalate critical finding without automated containment
+description: >
+  Catch-all: any CRITICAL-severity alert that does NOT match the more
+  specific playbooks above (checked via explicit exclusion conditions on
+  rule_id / category, not implicit ordering) still gets a notification
+  and a ticket, rather than silently sitting unactioned. Explicit
+  exclusions are used deliberately instead of relying on the engine
+  running playbooks in a particular order or stopping at "first match" —
+  see README "Known limitations" for why that matters as this playbook
+  set grows.
+trigger:
+  all:
+    - field: severity
+      op: equals
+      value: CRITICAL
+    - field: rule_id
+      op: not_equals
+      value: IAM-COMPROMISED-KEY
+    - field: category
+      op: not_equals
+      value: c2_beacon
+actions:
+  - type: notify_slack
+    params:
+      message: "CRITICAL alert requires review: {{ alert.title }} (source: {{ alert.source }}, resource: {{ alert.resource_id }})"
+  - type: create_ticket
+    params:
+      title: "CRITICAL: {{ alert.title }}"
+      description: "No automated containment matched — manual triage required."

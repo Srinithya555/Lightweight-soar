@@ -1,0 +1,27 @@
+name: Disable compromised IAM access key
+description: >
+  Triggered when the AWS CSPM scanner or an external detection flags an
+  IAM access key as compromised (e.g. found in a public GitHub leak scan,
+  or CloudTrail shows anomalous geographic usage). Disables the key
+  immediately to stop further use, then notifies the security channel
+  and opens a ticket for investigation.
+trigger:
+  all:
+    - field: rule_id
+      op: equals
+      value: IAM-COMPROMISED-KEY
+    - field: severity
+      op: in
+      value: [CRITICAL, HIGH]
+actions:
+  - type: disable_iam_key
+    params:
+      access_key_id: "{{ alert.resource_id }}"
+      username: "{{ alert.username }}"
+  - type: notify_slack
+    params:
+      message: "Disabled compromised IAM key {{ alert.resource_id }} for user {{ alert.username }} (auto-response)"
+  - type: create_ticket
+    params:
+      title: "Investigate compromised IAM key {{ alert.resource_id }}"
+      description: "Auto-disabled by SOAR playbook. Confirm root cause and rotate any dependent credentials."

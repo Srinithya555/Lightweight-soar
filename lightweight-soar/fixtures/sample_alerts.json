@@ -1,0 +1,32 @@
+[
+  {
+    "title": "IAM access key found in public code leak",
+    "source": "external-leak-scanner",
+    "rule_id": "IAM-COMPROMISED-KEY",
+    "severity": "CRITICAL",
+    "resource_id": "AKIAEXAMPLE1234567",
+    "username": "deploy-bot"
+  },
+  {
+    "title": "Beaconing to known C2 infrastructure",
+    "source": "suricata-ids",
+    "category": "c2_beacon",
+    "severity": "CRITICAL",
+    "resource_id": "i-0a1b2c3d4e5f6g7h8",
+    "destination_ip": "198.51.100.77"
+  },
+  {
+    "title": "Full-admin IAM policy detected",
+    "source": "aws-cspm",
+    "rule_id": "IAM-001",
+    "severity": "CRITICAL",
+    "resource_id": "LegacyFullAdminPolicy"
+  },
+  {
+    "title": "S3 bucket versioning disabled",
+    "source": "aws-cspm",
+    "rule_id": "S3-005",
+    "severity": "LOW",
+    "resource_id": "backup-archive"
+  }
+]

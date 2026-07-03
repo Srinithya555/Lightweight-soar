@@ -1,0 +1,27 @@
+name: Isolate host showing C2 beacon behavior
+description: >
+  Triggered by a network detection (e.g. Suricata/IDS alert or a SIEM
+  correlation) indicating a host is beaconing to a known-bad C2
+  destination. Isolates the host at the network layer (see
+  soar/actions/aws_actions.py's isolate_ec2_instance docstring for why
+  this replaces security groups rather than terminating the instance —
+  forensic preservation) and alerts the team.
+trigger:
+  all:
+    - field: category
+      op: equals
+      value: c2_beacon
+    - field: severity
+      op: in
+      value: [CRITICAL, HIGH]
+actions:
+  - type: isolate_ec2_instance
+    params:
+      instance_id: "{{ alert.resource_id }}"
+  - type: notify_slack
+    params:
+      message: "SECURITY: isolated instance {{ alert.resource_id }} — suspected C2 beacon to {{ alert.destination_ip }} (auto-response)"
+  - type: create_ticket
+    params:
+      title: "Investigate C2 beacon from {{ alert.resource_id }}"
+      description: "Instance auto-isolated. Preserve for forensics before any remediation."
