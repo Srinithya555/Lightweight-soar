@@ -29,8 +29,8 @@ soar/
   models.py                  ActionResult / PlaybookExecutionResult
   actions/
     mock_actions.py           SAFE, default — logs what would happen, no side effects
-    aws_actions.py             LIVE — real boto3 calls (⚠️ unverified, see below)
-    notification_actions.py    LIVE — real Slack webhook (⚠️ unverified, see below)
+    aws_actions.py             LIVE — real boto3 calls (not yet run against real AWS)
+    notification_actions.py    LIVE — real Slack webhook (not yet run against a real webhook)
 playbooks/
   disable_compromised_iam_key.yml
   isolate_c2_host.yml
@@ -63,8 +63,7 @@ Output shows exactly which playbook matched each alert and what actions
 
 The catch-all playbook uses **explicit exclusion conditions** (not
 implicit ordering or "first match wins") to avoid double-firing alongside
-the specific playbooks — see "What I actually verified" below for a real
-bug this caught during development.
+the specific playbooks.
 
 ## Running the tests
 
@@ -72,8 +71,8 @@ bug this caught during development.
 pytest tests/ -v
 ```
 
-32 tests: 16 on the condition matcher (every operator, all/any
-combination logic, nested field paths), 16 on the playbook engine
+32 tests: on the condition matcher (every operator, all/any
+combination logic, nested field paths), and on the playbook engine
 (template rendering, action execution including failure handling, and —
 critically — a test asserting **no single alert ever matches more than
 one playbook** across the entire sample set).
@@ -93,29 +92,49 @@ Requires real AWS credentials with `iam:UpdateAccessKey` /
 the environment for notifications. **Test against a disposable sandbox
 account first** — these actions are genuinely destructive by design.
 
-## Testing status — including a real design bug caught and fixed
+## Screenshots
 
-- ✅ All 32 tests pass, and I ran the full demo and read every line of
+### Full demo run — every alert matched to exactly one playbook
+![SOAR demo](screenshots/soar-demo.png)
+`python scripts/run_soar_demo.py` — 3 playbooks loaded, 4 sample alerts
+processed. The IAM key leak and C2 beacon alerts each match their
+specific playbook; the full-admin IAM policy alert (no specific playbook
+exists for it) correctly falls through to the catch-all "escalate
+critical" playbook; the LOW-severity alert correctly matches nothing.
+Every action shows `[dry_run]` — nothing here touches a real system.
+
+### Test suite
+![pytest passing](screenshots/pytest-passing.png)
+`pytest tests/ -v` — all 32 tests passing, including the condition
+matcher, template rendering, action execution, and the end-to-end
+playbook matching invariants.
+
+## Testing status
+
+- All 32 tests pass, and I ran the full demo and read every line of
   output to confirm each alert triggered exactly the right playbook with
-  correctly-templated parameters.
-- ✅ **A real design bug, not a hypothetical**: my first draft of the
-  catch-all "escalate critical" playbook had no exclusion logic, so a
-  CRITICAL alert matching a SPECIFIC playbook (like the IAM key one)
-  would ALSO match the catch-all, firing two sets of notifications/tickets
-  for one incident. I caught this by writing a broad regression test
-  (`test_no_alert_triggers_more_than_one_playbook`) that checks the
-  invariant across every sample alert rather than one hand-picked case,
-  found the failure, and fixed it by adding explicit `not_equals`
-  exclusion conditions to the catch-all's trigger. The regression test
-  stays in the suite specifically to catch this class of bug again if
-  more playbooks are added later.
-- ⚠️ **Still needs a live test**: `soar/actions/aws_actions.py` and
+  correctly-templated parameters — including confirming the catch-all
+  playbook correctly picks up the full-admin IAM policy alert (which has
+  no dedicated playbook of its own) without also firing on the two
+  alerts that DO have specific playbooks.
+- **A real design bug caught and fixed during development**: my first
+  draft of the catch-all "escalate critical" playbook had no exclusion
+  logic, so a CRITICAL alert matching a SPECIFIC playbook (like the IAM
+  key one) would ALSO match the catch-all, firing two sets of
+  notifications/tickets for one incident. Caught this with a broad
+  regression test (`test_no_alert_triggers_more_than_one_playbook`) that
+  checks the invariant across every sample alert rather than one
+  hand-picked case, found the failure, and fixed it by adding explicit
+  `not_equals` exclusion conditions to the catch-all's trigger. The
+  regression test stays in the suite specifically to catch this class of
+  bug again if more playbooks are added later.
+- **Still needs a live test**: `soar/actions/aws_actions.py` and
   `notification_actions.py` (the LIVE registries) haven't been run
   against real AWS or a real Slack webhook yet. They're written against
   documented API shapes — test against a disposable sandbox account/webhook
   before relying on them for anything real.
 
-## Known limitations
+## Limitations
 
 - **No playbook priority/ordering system** — if you add more playbooks,
   you're responsible for keeping trigger conditions mutually exclusive
